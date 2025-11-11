@@ -1,0 +1,91 @@
+services:
+  #  Auth microservice
+  auth:
+    build:
+      context: ../auth
+      dockerfile: Dockerfile
+    container_name: auth_service
+    env_file:
+      - ../auth/.env
+    ports:
+      - "50051:50051"
+    depends_on:
+      - auth_postgres
+    networks:
+      - linkhub-net
+
+  #  LinkHub microservice
+  linkhub:
+    build:
+      context: ../linkhub
+      dockerfile: Dockerfile
+    container_name: linkhub_service
+    env_file:
+      - ../linkhub/.env
+    ports:
+      - "8088:8088"
+    depends_on:
+      - linkhub_postgres
+      - linkhub_redis
+      - auth
+    networks:
+      - linkhub-net
+
+  #  PostgreSQL for Auth
+  auth_postgres:
+    image: postgres:16
+    container_name: auth_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: metro
+      POSTGRES_PASSWORD: secret_pass
+      POSTGRES_DB: auth_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - auth_pgdata:/var/lib/postgresql/data
+    networks:
+      - linkhub-net
+
+  #  PostgreSQL for LinkHub
+  linkhub_postgres:
+    image: postgres:16
+    container_name: linkhub_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: metro
+      POSTGRES_PASSWORD: secret_pass
+      POSTGRES_DB: linkhub_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - linkhub_pgdata:/var/lib/postgresql/data
+    networks:
+      - linkhub-net
+
+  #  Redis cache
+  linkhub_redis:
+    image: redis:7
+    container_name: linkhub_redis
+    ports:
+      - "6479:6379"
+    networks:
+      - linkhub-net
+
+  #  Adminer UI
+  adminer:
+    image: adminer
+    container_name: linkhub_adminer
+    restart: always
+    ports:
+      - "8081:8080"
+    networks:
+      - linkhub-net
+
+networks:
+  linkhub-net:
+    driver: bridge
+
+volumes:
+  auth_pgdata:
+  linkhub_pgdata:
